@@ -72,7 +72,10 @@ const HEADERS = [
 // -------------------------- HANDLERS --------------------------
 
 function doGet(e) {
-  const action = (e.parameter && e.parameter.action) || 'list';
+  // Tolerate being run manually from the Apps Script editor (no event object).
+  // For real HTTP requests, `e.parameter` is always defined.
+  const params = (e && e.parameter) || {};
+  const action = params.action || 'list';
 
   if (action === 'list') {
     return jsonResponse({ teams: listTeams() });
@@ -80,8 +83,8 @@ function doGet(e) {
 
   if (action === 'paid') {
     // CCB form redirect lands here after successful payment
-    const teamId = e.parameter.teamId;
-    const secret = e.parameter.secret;
+    const teamId = params.teamId;
+    const secret = params.secret;
     if (!teamId) return htmlText('Missing teamId');
     if (secret !== PAID_SECRET) return htmlText('Invalid secret');
     markPaid(teamId);
@@ -97,6 +100,10 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  // Tolerate being run manually from the Apps Script editor (no event object).
+  if (!e || !e.postData || !e.postData.contents) {
+    return jsonResponse({ error: 'doPost must be called via HTTP, not from the editor' });
+  }
   let body;
   try {
     body = JSON.parse(e.postData.contents);

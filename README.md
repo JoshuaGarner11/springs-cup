@@ -62,19 +62,22 @@ Connect a Google Sheet so registrations from any device show up for everyone.
    - `PAID_SECRET` — invent a random string like `springs-cup-2026-Kx9q`. Save it; you'll paste it into CCB later.
    - `SITE_URL` — leave as `https://springscup.com/` (or set to your `*.github.io` URL if the custom domain isn't live yet).
    - `SHEET_NAME` — only change if you want a different tab name.
-5. Click **Save**, then **Run → setupSheet → Authorize**. This creates the header row.
-6. Click **Deploy → New deployment**:
+5. Click **Save**.
+6. **In the function dropdown** at the top of the editor (next to the Run button — it usually says `doGet ▾`), **select `setupSheet`**.
+   ⚠️ This step matters. If `doGet` or `doPost` is selected when you click Run, you'll get `TypeError: Cannot read properties of undefined (reading 'parameter')` — those functions only work when called via HTTP, not from the editor.
+7. Click **Run**. Authorize when prompted. This creates the header row in the Sheet.
+8. Click **Deploy → New deployment**:
    - Gear icon → **Web app**
    - Description: `Springs Cup backend`
    - Execute as: **Me**
    - Who has access: **Anyone**
    - Click **Deploy**, then copy the **Web app URL**.
-7. In `index.html`, find:
+9. In `index.html`, find:
    ```js
    BACKEND_URL: '',
    ```
    Paste your Web app URL between the quotes.
-8. Commit and push. Wait ~1 min for Pages to rebuild.
+10. Commit and push. Wait ~1 min for Pages to rebuild.
 
 **Verify:** Open your site, register a test squad, then check the Sheet — the row should appear.
 Open the site in a different browser; the squad should show on the **Squads** page.
