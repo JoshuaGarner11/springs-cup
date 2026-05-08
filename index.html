@@ -9,7 +9,7 @@
 
 <!-- Open Graph -->
 <meta property="og:title" content="Springs Cup // Cross-Church Dodgeball" />
-<meta property="og:description" content="32 squads. 1 cup. No mercy promised. Middle + High school. Hosted at Springs Church." />
+<meta property="og:description" content="Cross-church dodgeball. 1 cup. No mercy promised. Middle + High School. Hosted at Springs Church." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://springscup.com/" />
 
@@ -273,12 +273,12 @@
       <div class="marquee">
         <div class="marquee-track font-display text-headline-md uppercase text-on-secondary-fixed font-black">
           <span>NO MERCY PROMISED</span><span>★</span>
-          <span>32 SQUADS · 1 CUP</span><span>★</span>
+          <span>ALL CHURCHES WELCOME</span><span>★</span>
           <span>BRING YOUR HEAT</span><span>★</span>
           <span>CROSS CHURCH BATTLE</span><span>★</span>
           <span>SPRINGS CHURCH HOSTS</span><span>★</span>
           <span>NO MERCY PROMISED</span><span>★</span>
-          <span>32 SQUADS · 1 CUP</span><span>★</span>
+          <span>ALL CHURCHES WELCOME</span><span>★</span>
           <span>BRING YOUR HEAT</span><span>★</span>
           <span>CROSS CHURCH BATTLE</span><span>★</span>
           <span>SPRINGS CHURCH HOSTS</span><span>★</span>
@@ -290,8 +290,8 @@
     <section class="px-5 md:px-10 py-12 md:py-20 max-w-7xl mx-auto w-full">
       <div class="grid grid-cols-3 gap-3 md:gap-6">
         <div class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
-          <div class="font-display font-black text-headline-lg text-primary leading-none" data-stat="teams">32</div>
-          <div class="font-mono text-label-mono uppercase text-on-surface-variant mt-2">SQUADS</div>
+          <div class="font-display font-black text-headline-lg text-primary leading-none" data-stat="teams">—</div>
+          <div class="font-mono text-label-mono uppercase text-on-surface-variant mt-2">SQUADS IN</div>
         </div>
         <div class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
           <div class="font-display font-black text-headline-lg text-secondary-fixed leading-none">1</div>
@@ -355,7 +355,7 @@
           NO MERCY<br/>PROMISED.
         </h2>
         <p class="font-body text-body-lg text-on-surface-variant max-w-2xl mx-auto mt-6 bg-surface p-4 border-2 border-outline-variant shadow-hard">
-          This isn't gym class. Up to 32 squads enter. One walks out lifting the chrome.
+          This isn't gym class. Squads from churches across the Springs. One walks out lifting the chrome.
           Six players per team, four to compete. We pair you up if you don't have six.
         </p>
         <a href="#/register" class="press inline-block mt-8 bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md uppercase font-black px-8 py-5 border-4 border-black shadow-hard-lg">
@@ -729,7 +729,6 @@
     MAX_PLAYERS: 6,
     MIN_PLAYERS: 4,
     ENTRY_FEE: 25,
-    MAX_SQUADS: 32,
 
     // PHASE 2 (Apps Script + Sheet) — paste your deployed Web app URL here
     // Empty string = local-only mode (registers persist in browser only)
@@ -1100,14 +1099,12 @@
     const homeStatus = $('#hero-status');
     if (homeStatus) {
       const total = locked + pending;
-      if (total >= CONFIG.MAX_SQUADS) {
-        homeStatus.textContent = 'BRACKET FULL · WAITLIST OPEN';
-      } else {
-        homeStatus.textContent = `${total}/${CONFIG.MAX_SQUADS} SQUADS · REGISTRATION OPEN`;
-      }
+      homeStatus.textContent = total > 0
+        ? `${total} ${total === 1 ? 'SQUAD' : 'SQUADS'} IN · REGISTRATION OPEN`
+        : 'REGISTRATION OPEN';
     }
     const teamsStat = $('[data-stat="teams"]');
-    if (teamsStat) teamsStat.textContent = teams.length || '32';
+    if (teamsStat) teamsStat.textContent = teams.length || '—';
 
     // List
     if (teams.length === 0) {
@@ -1205,7 +1202,7 @@
       if (homeStatus) {
         const total = state.teams.length;
         homeStatus.textContent = total > 0
-          ? `${total}/${CONFIG.MAX_SQUADS} SQUADS · REGISTRATION OPEN`
+          ? `${total} ${total === 1 ? 'SQUAD' : 'SQUADS'} IN · REGISTRATION OPEN`
           : 'REGISTRATION OPEN';
       }
     });
