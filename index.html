@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="description" content="Springs Cup — a cross-church dodgeball tournament for middle and high school students across Colorado Springs. Hosted at Springs Church." />
+<meta name="description" content="Springs Cup — cross-church dodgeball tournament. Saturday August 22 at Springs Church. Doors 9A · Tip 10A · $25 cash at the door." />
 <meta name="theme-color" content="#131313" />
-<title>SPRINGS CUP // CROSS-CHURCH DODGEBALL</title>
+<title>SPRINGS CUP // 08·22 // CROSS-CHURCH DODGEBALL</title>
 
 <!-- Open Graph -->
-<meta property="og:title" content="Springs Cup // Cross-Church Dodgeball" />
-<meta property="og:description" content="Cross-church dodgeball. 1 cup. No mercy promised. Middle + High School. Hosted at Springs Church." />
+<meta property="og:title" content="Springs Cup // 08·22 // Cross-Church Dodgeball" />
+<meta property="og:description" content="Cross-church dodgeball. Sat Aug 22. Doors 9A · Tip 10A. $25 at the door. Middle + High School. Hosted at Springs Church." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://springscup.com/" />
 
@@ -19,6 +19,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
 
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
   tailwind.config = {
     darkMode: 'class',
@@ -199,10 +202,179 @@
   ::-webkit-scrollbar-thumb { background: #353535; border: 2px solid #131313; }
   ::-webkit-scrollbar-thumb:hover { background: #c3f400; }
 
+  /* ============ MOTION LAYER ============ */
+
+  /* Scroll-reveal base — controlled by IO */
+  [data-reveal] { opacity: 0; transform: translateY(40px); transition: opacity .9s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1); will-change: opacity, transform; }
+  [data-reveal="left"]   { transform: translateX(-60px); }
+  [data-reveal="right"]  { transform: translateX(60px); }
+  [data-reveal="scale"]  { transform: scale(.85); }
+  [data-reveal="rot"]    { transform: rotate(-8deg) translateY(40px); }
+  [data-reveal].in       { opacity: 1; transform: none; }
+
+  /* Letter cascade — each .word wraps inline; .letter is the span */
+  .letter { display: inline-block; opacity: 0; transform: translateY(60%) rotateX(-90deg); transform-origin: bottom; transition: opacity .6s cubic-bezier(.2,.7,.2,1), transform .6s cubic-bezier(.2,.7,.2,1); }
+  .in-view .letter { opacity: 1; transform: none; }
+
+  /* Magnetic button */
+  .magnetic { transition: transform .25s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+
+  /* Glitch text — used on SECONDS digit of countdown */
+  .glitch { position: relative; display: inline-block; }
+  .glitch::before, .glitch::after {
+    content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    overflow: hidden; pointer-events: none;
+  }
+  .glitch::before { color: #ff5c00; transform: translate(-1px, -1px); mix-blend-mode: screen; clip-path: polygon(0 0, 100% 0, 100% 45%, 0 45%); animation: glitchA 2.4s infinite steps(1); }
+  .glitch::after  { color: #2e46ff; transform: translate(1px, 1px);  mix-blend-mode: screen; clip-path: polygon(0 55%, 100% 55%, 100% 100%, 0 100%); animation: glitchB 2.4s infinite steps(1); }
+  @keyframes glitchA { 0%,90%,100% { transform: translate(-1px,-1px); } 92% { transform: translate(-3px,1px); } 94% { transform: translate(2px,-2px); } 96% { transform: translate(-1px,2px); } }
+  @keyframes glitchB { 0%,90%,100% { transform: translate(1px,1px); } 92% { transform: translate(3px,-1px); } 94% { transform: translate(-2px,2px); } 96% { transform: translate(1px,-2px); } }
+
+  /* Flip clock — countdown */
+  .flip-cell {
+    position: relative;
+    background: linear-gradient(180deg, #0a0a0a 0%, #1f1f1f 50%, #0a0a0a 100%);
+    border: 4px solid #000;
+    box-shadow: 6px 6px 0 0 #000, inset 0 0 0 1px rgba(255,255,255,0.03);
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Anybody', system-ui, sans-serif;
+    font-weight: 900;
+    color: #e5e2e1;
+    font-variant-numeric: tabular-nums;
+    aspect-ratio: 3 / 4;
+  }
+  .flip-cell::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px;
+    background: rgba(0,0,0,0.85); z-index: 5;
+  }
+  .flip-cell::after {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 4px);
+    pointer-events: none;
+  }
+  .flip-cell .digit { position: relative; z-index: 2; font-size: clamp(34px, 10vw, 78px); line-height: 1; letter-spacing: -.04em; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
+  .flip-cell.flip .digit { animation: flipKick .35s cubic-bezier(.2,.7,.2,1); }
+  @keyframes flipKick {
+    0%   { transform: translateY(0) rotateX(0); filter: blur(0); }
+    50%  { transform: translateY(-70%) rotateX(50deg); filter: blur(2px); }
+    51%  { transform: translateY(70%) rotateX(-50deg); }
+    100% { transform: translateY(0) rotateX(0); filter: blur(0); }
+  }
+  .flip-label { font-family: 'Space Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: .25em; font-weight: 700; text-transform: uppercase; color: #c5c5da; }
+  .flip-sep { color: #c3f400; font-family: 'Anybody'; font-weight: 900; font-size: clamp(28px, 8vw, 64px); line-height: 1; animation: pulseSep 1s steps(2) infinite; }
+  @keyframes pulseSep { 0%, 50% { opacity: 1; } 51%, 100% { opacity: .25; } }
+
+  /* Number counter — used for stats */
+  .count-up { font-variant-numeric: tabular-nums; }
+
+  /* Mouse parallax helper containers */
+  .parallax { transition: transform .4s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+
+  /* Hero floating ball */
+  .ball {
+    position: absolute; border-radius: 9999px;
+    background: radial-gradient(circle at 30% 30%, #ffffff 0%, #c3f400 35%, #abd600 65%, #161e00 100%);
+    border: 4px solid #000;
+    box-shadow: 8px 8px 0 #000, inset -6px -8px 12px rgba(0,0,0,0.35);
+    will-change: transform;
+  }
+  .ball.cobalt { background: radial-gradient(circle at 30% 30%, #ffffff 0%, #bcc2ff 30%, #2e46ff 60%, #00169c 100%); }
+  .ball.orange { background: radial-gradient(circle at 30% 30%, #ffffff 0%, #ffaa6b 30%, #ff5c00 60%, #bb2a00 100%); }
+
+  @keyframes floatY {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-24px) rotate(12deg); }
+  }
+  .floaty { animation: floatY 6s ease-in-out infinite; }
+  .floaty-slow { animation: floatY 9s ease-in-out infinite; }
+
+  /* Scan-line CRT overlay for hero */
+  .crt::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+  }
+  .crt::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+  }
+
+  /* Sticky timeline (Battle Plan) */
+  .timeline-stage { position: relative; height: 400vh; }
+  .timeline-track { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .timeline-pane {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 2rem; opacity: 0; transform: translateY(40px) scale(.95);
+    transition: opacity .5s cubic-bezier(.2,.7,.2,1), transform .5s cubic-bezier(.2,.7,.2,1);
+  }
+  .timeline-pane.active { opacity: 1; transform: none; }
+  .timeline-progress {
+    position: absolute; left: 0; top: 0; height: 6px; background: #c3f400;
+    transition: width .15s linear; z-index: 30;
+  }
+
+  /* Wide horizontal scroller for rules preview */
+  .h-scroll { display: flex; gap: 1.5rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .5rem; -webkit-overflow-scrolling: touch; }
+  .h-scroll > * { flex: 0 0 78%; scroll-snap-align: center; }
+  @media (min-width: 768px) { .h-scroll > * { flex-basis: 32%; } }
+
+  /* Marquee variants */
+  .marquee-fast { animation-duration: 18s; }
+  .marquee-reverse { animation-direction: reverse; }
+
+  /* Big bold strike text */
+  .bold-strike {
+    background: linear-gradient(180deg, #c3f400 0 50%, #abd600 50% 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+    text-shadow: 6px 6px 0 #000;
+    filter: drop-shadow(0 0 18px rgba(195,244,0,.25));
+  }
+
+  /* Section dividers */
+  .zig {
+    height: 18px;
+    background: linear-gradient(135deg, #c3f400 25%, transparent 25%) 0 0/24px 24px,
+                linear-gradient(225deg, #c3f400 25%, transparent 25%) 0 0/24px 24px;
+    background-color: #131313;
+  }
+
+  /* Status pill blink */
+  @keyframes blink { 0%,49% { opacity: 1; } 50%,100% { opacity: .25; } }
+  .blink { animation: blink 1s steps(2) infinite; }
+
+  /* Big number sticker */
+  .ticket {
+    position: relative; background: #c3f400; color: #161e00;
+    border: 4px solid #000; box-shadow: 6px 6px 0 #000;
+    padding: 1rem 1.5rem; font-family: 'Anybody'; font-weight: 900;
+  }
+  .ticket::before, .ticket::after {
+    content: ''; position: absolute; top: 50%; width: 16px; height: 16px;
+    background: #131313; border: 4px solid #000; border-radius: 9999px;
+    transform: translateY(-50%);
+  }
+  .ticket::before { left: -10px; }
+  .ticket::after { right: -10px; }
+
+  /* Cursor — Gen-Z custom */
+  .custom-cursor {
+    position: fixed; pointer-events: none; z-index: 9998;
+    width: 28px; height: 28px; border: 3px solid #c3f400;
+    transform: translate(-50%, -50%);
+    transition: transform .12s ease-out, width .2s, height .2s, background .2s;
+    mix-blend-mode: difference;
+  }
+  .custom-cursor.is-down { transform: translate(-50%,-50%) scale(.6); background: #c3f400; }
+  .custom-cursor.is-hover { width: 56px; height: 56px; background: rgba(195,244,0,.15); }
+  @media (hover: none) { .custom-cursor { display: none; } }
+
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-    .marquee-track { animation: none; }
+    .marquee-track, .floaty, .floaty-slow, .flip-cell.flip .digit, .blink, .glitch::before, .glitch::after { animation: none !important; }
+    [data-reveal], .letter { opacity: 1 !important; transform: none !important; }
   }
 </style>
 </head>
@@ -228,39 +400,96 @@
   <section id="page-home" class="page">
 
     <!-- Hero -->
-    <div class="relative min-h-[88svh] md:min-h-[90vh] flex flex-col justify-center items-center px-5 md:px-10 py-16 overflow-hidden border-b-8 border-black bg-surface-dim">
+    <div id="hero" class="crt relative min-h-[100svh] flex flex-col justify-center items-center px-5 md:px-10 py-12 md:py-16 overflow-hidden border-b-8 border-black bg-surface-dim">
       <!-- Layered backgrounds -->
-      <div class="absolute inset-0 grid-bg opacity-50"></div>
-      <div class="absolute inset-0 halftone-bg-dense opacity-40"></div>
+      <div class="absolute inset-0 grid-bg opacity-50 parallax" data-parallax="0.04"></div>
+      <div class="absolute inset-0 halftone-bg-dense opacity-40 parallax" data-parallax="0.08"></div>
       <div class="absolute -top-32 -right-32 w-[28rem] h-[28rem] bg-primary-container/15 blur-3xl"></div>
       <div class="absolute -bottom-32 -left-32 w-[28rem] h-[28rem] bg-secondary-fixed/10 blur-3xl"></div>
 
+      <!-- Floating dodgeballs (parallax) -->
+      <div class="ball floaty parallax hidden md:block" data-parallax="0.18" style="width:120px;height:120px;top:14%;left:6%;"></div>
+      <div class="ball cobalt floaty-slow parallax hidden md:block" data-parallax="0.26" style="width:90px;height:90px;top:64%;left:10%;"></div>
+      <div class="ball orange floaty parallax hidden md:block" data-parallax="0.22" style="width:140px;height:140px;top:18%;right:8%;animation-delay:-2s;"></div>
+      <div class="ball floaty-slow parallax hidden md:block" data-parallax="0.16" style="width:70px;height:70px;top:70%;right:14%;animation-delay:-3s;"></div>
+      <!-- Smaller mobile balls -->
+      <div class="ball floaty parallax md:hidden" data-parallax="0.16" style="width:70px;height:70px;top:8%;right:-10px;"></div>
+      <div class="ball cobalt floaty-slow parallax md:hidden" data-parallax="0.2" style="width:60px;height:60px;bottom:14%;left:-10px;"></div>
+
       <!-- Status pill -->
-      <div class="relative z-10 mb-6 inline-flex items-center gap-2 bg-surface-container border-4 border-black px-4 py-2 shadow-hard rot-neg-3">
-        <span class="w-3 h-3 bg-secondary-fixed animate-pulse"></span>
+      <div class="relative z-10 mb-5 inline-flex items-center gap-2 bg-surface-container border-4 border-black px-4 py-2 shadow-hard rot-neg-3">
+        <span class="w-3 h-3 bg-secondary-fixed blink"></span>
         <span class="font-mono text-label-mono uppercase text-on-surface" id="hero-status">REGISTRATION OPEN</span>
       </div>
 
-      <!-- Headline -->
-      <h1 class="relative z-10 font-display text-display-xl uppercase chrome-text text-center px-2 break-words max-w-5xl">
-        THE CUP<br/>AWAITS
+      <!-- Date stamp -->
+      <div class="relative z-10 mb-6 flex flex-wrap items-center justify-center gap-2 md:gap-3">
+        <span class="ticket rot-neg-3 text-label-mono uppercase">SAT</span>
+        <span class="font-display font-black text-secondary text-headline-md md:text-headline-lg uppercase tracking-tighter">08 <span class="text-secondary-fixed">/</span> 22 <span class="text-secondary-fixed">/</span> 26</span>
+      </div>
+
+      <!-- Animated headline -->
+      <h1 class="relative z-10 font-display text-display-xl uppercase text-center px-2 break-words max-w-5xl leading-[.85]">
+        <span class="block chrome-text in-view" data-cascade>THE CUP</span>
+        <span class="block chrome-text in-view" data-cascade style="--cascade-delay:.25s">AWAITS</span>
       </h1>
 
-      <!-- Subtitle -->
-      <p class="relative z-10 mt-6 max-w-2xl text-center font-display text-headline-md uppercase text-secondary border-l-4 border-r-4 border-secondary-fixed bg-surface-container/70 backdrop-blur-sm p-4 -skew-x-3">
-        Cross-church dodgeball.<br class="md:hidden"/>
-        <span class="text-secondary-fixed">Middle + High School.</span><br class="md:hidden"/>
-        Bring your squad. Claim the chrome.
-      </p>
+      <!-- Countdown -->
+      <div id="countdown" class="relative z-10 mt-7 md:mt-9 w-full max-w-3xl px-2" data-reveal="scale">
+        <div class="text-center font-mono text-label-mono uppercase text-on-surface-variant mb-3">T-MINUS · GAME DAY</div>
+        <div class="grid grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-stretch gap-1 md:gap-2">
+          <div class="flex flex-col items-center gap-2">
+            <div class="flip-cell w-full"><span class="digit" data-cd="d">00</span></div>
+            <div class="flip-label">DAYS</div>
+          </div>
+          <div class="flip-sep self-center px-1">:</div>
+          <div class="flex flex-col items-center gap-2">
+            <div class="flip-cell w-full"><span class="digit" data-cd="h">00</span></div>
+            <div class="flip-label">HRS</div>
+          </div>
+          <div class="flip-sep self-center px-1">:</div>
+          <div class="flex flex-col items-center gap-2">
+            <div class="flip-cell w-full"><span class="digit" data-cd="m">00</span></div>
+            <div class="flip-label">MIN</div>
+          </div>
+          <div class="flip-sep self-center px-1">:</div>
+          <div class="flex flex-col items-center gap-2">
+            <div class="flip-cell w-full"><span class="digit glitch" data-cd="s" data-text="00">00</span></div>
+            <div class="flip-label">SEC</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Doors / Tip / Cash strip -->
+      <div class="relative z-10 mt-7 md:mt-9 grid grid-cols-3 gap-2 md:gap-4 w-full max-w-3xl font-mono text-label-mono uppercase">
+        <div class="bg-surface-container border-4 border-black shadow-hard p-3 text-center">
+          <div class="text-on-surface-variant text-[10px] mb-1">DOORS</div>
+          <div class="font-display text-headline-sm text-secondary-fixed">9 AM</div>
+        </div>
+        <div class="bg-surface-container border-4 border-black shadow-hard p-3 text-center">
+          <div class="text-on-surface-variant text-[10px] mb-1">FIRST WHISTLE</div>
+          <div class="font-display text-headline-sm text-secondary-fixed">10 AM</div>
+        </div>
+        <div class="bg-surface-container border-4 border-black shadow-hard p-3 text-center">
+          <div class="text-on-surface-variant text-[10px] mb-1">ENTRY</div>
+          <div class="font-display text-headline-sm text-secondary-fixed">$25</div>
+        </div>
+      </div>
 
       <!-- CTAs -->
       <div class="relative z-10 mt-8 flex flex-col sm:flex-row gap-4 w-full max-w-md sm:max-w-none">
-        <a href="#/register" class="press bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md uppercase font-black px-7 py-5 border-4 border-black shadow-hard-lg text-center">
-          REGISTER · $25
+        <a href="#/register" class="magnetic press bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md uppercase font-black px-7 py-5 border-4 border-black shadow-hard-lg text-center">
+          LOCK IN SQUAD →
         </a>
-        <a href="#/playbook" class="press bg-surface-container text-secondary font-display text-headline-md uppercase font-black px-7 py-5 border-4 border-black shadow-hard-lg text-center">
+        <a href="#/playbook" class="magnetic press bg-surface-container text-secondary font-display text-headline-md uppercase font-black px-7 py-5 border-4 border-black shadow-hard-lg text-center">
           RULES OF WAR
         </a>
+      </div>
+
+      <!-- Scroll hint -->
+      <div class="relative z-10 mt-10 md:mt-12 flex items-center gap-2 font-mono text-label-mono-sm uppercase text-on-surface-variant">
+        <span class="material-symbols-outlined text-base animate-bounce">south</span>
+        <span>SCROLL FOR THE NIGHT</span>
       </div>
 
       <!-- Tape stickers -->
@@ -271,33 +500,103 @@
     <!-- Marquee strip -->
     <div class="bg-secondary-fixed border-y-4 border-black overflow-hidden py-3">
       <div class="marquee">
-        <div class="marquee-track font-display text-headline-md uppercase text-on-secondary-fixed font-black">
+        <div class="marquee-track marquee-fast font-display text-headline-md uppercase text-on-secondary-fixed font-black">
+          <span>SAT · AUG 22</span><span>★</span>
+          <span>DOORS 9A · TIP 10A</span><span>★</span>
+          <span>$25 CASH AT THE DOOR</span><span>★</span>
           <span>NO MERCY PROMISED</span><span>★</span>
-          <span>ALL CHURCHES WELCOME</span><span>★</span>
-          <span>BRING YOUR HEAT</span><span>★</span>
-          <span>CROSS CHURCH BATTLE</span><span>★</span>
-          <span>SPRINGS CHURCH HOSTS</span><span>★</span>
+          <span>SPRINGS CHURCH</span><span>★</span>
+          <span>SAT · AUG 22</span><span>★</span>
+          <span>DOORS 9A · TIP 10A</span><span>★</span>
+          <span>$25 CASH AT THE DOOR</span><span>★</span>
           <span>NO MERCY PROMISED</span><span>★</span>
-          <span>ALL CHURCHES WELCOME</span><span>★</span>
-          <span>BRING YOUR HEAT</span><span>★</span>
-          <span>CROSS CHURCH BATTLE</span><span>★</span>
-          <span>SPRINGS CHURCH HOSTS</span><span>★</span>
+          <span>SPRINGS CHURCH</span><span>★</span>
         </div>
       </div>
     </div>
 
+    <!-- Event banner — date / time / cost / location -->
+    <section class="relative px-5 md:px-10 py-10 md:py-16 max-w-7xl mx-auto w-full">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-5">
+        <div data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-6 rot-neg-3 hover:rot-3 transition-transform duration-300">
+          <div class="font-mono text-label-mono uppercase text-on-surface-variant mb-2">WHEN</div>
+          <div class="font-display text-headline-md uppercase text-secondary-fixed leading-none">SAT</div>
+          <div class="font-display text-headline-lg uppercase text-secondary leading-none mt-1">AUG 22</div>
+        </div>
+        <div data-reveal style="transition-delay:.1s" class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-6 hover:-translate-y-2 transition-transform duration-300">
+          <div class="font-mono text-label-mono uppercase text-on-surface-variant mb-2">DOORS</div>
+          <div class="font-display text-headline-lg uppercase text-primary leading-none">9 AM</div>
+          <div class="font-mono text-label-mono uppercase text-on-surface mt-2">FIRST WHISTLE · 10A</div>
+        </div>
+        <div data-reveal style="transition-delay:.2s" class="bg-secondary-fixed text-on-secondary-fixed border-4 border-black shadow-hard-lg p-5 md:p-6 rot-3 hover:rot-neg-3 transition-transform duration-300 halftone-bg">
+          <div class="font-mono text-label-mono uppercase mb-2">ENTRY</div>
+          <div class="font-display text-display-lg uppercase leading-none">$25</div>
+          <div class="font-mono text-label-mono uppercase mt-2 font-black">CASH AT THE DOOR</div>
+        </div>
+        <div data-reveal style="transition-delay:.3s" class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-6 hover:-translate-y-2 transition-transform duration-300">
+          <div class="font-mono text-label-mono uppercase text-on-surface-variant mb-2">WHERE</div>
+          <div class="font-display text-headline-md uppercase text-tertiary leading-tight">SPRINGS<br/>CHURCH</div>
+          <div class="font-mono text-label-mono uppercase text-on-surface mt-2">COLORADO SPRINGS</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- THE HARDWARE · interactive 3D chrome cup -->
+    <section id="cup-section" class="relative px-5 md:px-10 py-14 md:py-24 border-y-8 border-black bg-surface-container-high overflow-hidden">
+      <div class="absolute inset-0 halftone-bg opacity-25"></div>
+      <div class="absolute inset-0 grid-bg opacity-30"></div>
+      <div class="max-w-7xl mx-auto w-full relative z-10 grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-center">
+
+        <!-- Copy -->
+        <div class="order-2 md:order-1" data-reveal>
+          <div class="font-mono text-label-mono uppercase text-secondary-fixed mb-3 border-l-4 border-secondary-fixed pl-3">THE HARDWARE</div>
+          <h2 class="font-display text-display-lg uppercase text-secondary leading-[.85]">
+            LIFT THE<br/><span class="bold-strike">CHROME.</span>
+          </h2>
+          <p class="font-body text-body-lg text-on-surface-variant max-w-md mt-6 bg-surface p-4 border-4 border-black shadow-hard">
+            The Springs Cup is a full-size replica of the
+            <span class="text-secondary font-bold">NHL Stanley Cup</span> — same iconic bowl, same stacked
+            silver rings. Win it, and your squad's name is the legend everyone's chasing next year.
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3 font-mono text-label-mono uppercase">
+            <span class="bg-surface-dim border-2 border-outline-variant px-3 py-2 text-on-surface">🏆 ONE CUP</span>
+            <span class="bg-surface-dim border-2 border-outline-variant px-3 py-2 text-on-surface">♻ HELD FOR A YEAR</span>
+            <span class="bg-surface-dim border-2 border-outline-variant px-3 py-2 text-on-surface">∞ BRAGGING RIGHTS</span>
+          </div>
+        </div>
+
+        <!-- 3D stage -->
+        <div class="order-1 md:order-2 relative">
+          <div class="absolute inset-0 bg-primary-container/20 blur-3xl"></div>
+          <div class="absolute inset-0 bg-secondary-fixed/10 blur-2xl"></div>
+          <div id="cup-stage" class="relative aspect-square w-full max-w-md mx-auto cursor-grab active:cursor-grabbing">
+            <canvas id="cup-canvas" class="w-full h-full block touch-none"></canvas>
+            <!-- Fallback (no WebGL / reduced motion can still show this if needed) -->
+            <div id="cup-fallback" class="hidden absolute inset-0 flex-col items-center justify-center text-center">
+              <span class="material-symbols-outlined text-secondary-fixed" style="font-size:160px">emoji_events</span>
+              <div class="font-display text-headline-md uppercase chrome-text mt-2">THE SPRINGS CUP</div>
+            </div>
+          </div>
+          <div class="text-center font-mono text-label-mono-sm uppercase text-on-surface-variant mt-3 flex items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-base">360</span> DRAG TO SPIN
+          </div>
+        </div>
+
+      </div>
+    </section>
+
     <!-- Stats block -->
-    <section class="px-5 md:px-10 py-12 md:py-20 max-w-7xl mx-auto w-full">
+    <section class="px-5 md:px-10 py-10 md:py-16 max-w-7xl mx-auto w-full">
       <div class="grid grid-cols-3 gap-3 md:gap-6">
-        <div class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
-          <div class="font-display font-black text-headline-lg text-primary leading-none" data-stat="teams">—</div>
+        <div data-reveal class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
+          <div class="count-up font-display font-black text-headline-lg text-primary leading-none" data-stat="teams" data-count="0">0</div>
           <div class="font-mono text-label-mono uppercase text-on-surface-variant mt-2">SQUADS IN</div>
         </div>
-        <div class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
+        <div data-reveal style="transition-delay:.1s" class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
           <div class="font-display font-black text-headline-lg text-secondary-fixed leading-none">1</div>
           <div class="font-mono text-label-mono uppercase text-on-surface-variant mt-2">CUP</div>
         </div>
-        <div class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
+        <div data-reveal style="transition-delay:.2s" class="bg-surface-container border-4 border-black shadow-hard p-4 md:p-6 text-center">
           <div class="font-display font-black text-headline-lg text-tertiary leading-none">∞</div>
           <div class="font-mono text-label-mono uppercase text-on-surface-variant mt-2">GLORY</div>
         </div>
@@ -306,13 +605,13 @@
 
     <!-- Why join · bento grid -->
     <section class="px-5 md:px-10 py-12 md:py-16 max-w-7xl mx-auto w-full">
-      <h2 class="font-display text-headline-lg uppercase mb-8 inline-block border-b-4 border-secondary-fixed pb-2">
+      <h2 class="font-display text-headline-lg uppercase mb-8 inline-block border-b-4 border-secondary-fixed pb-2" data-reveal>
         Why Join the Grind?
       </h2>
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
         <!-- Glory -->
-        <div class="md:col-span-8 bg-surface-container border-4 border-black shadow-hard-lg p-6 md:p-8 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col justify-between">
+        <div data-reveal class="md:col-span-8 bg-surface-container border-4 border-black shadow-hard-lg p-6 md:p-8 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col justify-between hover:-translate-y-1 transition-transform">
           <div>
             <span class="material-symbols-outlined text-6xl text-secondary-fixed">emoji_events</span>
             <h3 class="font-display text-headline-md uppercase mt-2 text-secondary">Ultimate Glory</h3>
@@ -323,19 +622,19 @@
         </div>
 
         <!-- Action -->
-        <div class="md:col-span-4 bg-primary-container border-4 border-black shadow-hard-lg p-6 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col justify-center items-center text-center">
+        <div data-reveal="right" class="md:col-span-4 bg-primary-container border-4 border-black shadow-hard-lg p-6 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col justify-center items-center text-center hover:-translate-y-1 transition-transform">
           <span class="material-symbols-outlined text-7xl text-on-primary-container">sports_martial_arts</span>
           <h3 class="font-display text-headline-md uppercase mt-3 text-on-primary-container">Raw Action</h3>
         </div>
 
         <!-- Squad -->
-        <div class="md:col-span-4 bg-surface-container border-4 border-black shadow-hard-lg p-6 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col justify-center items-center text-center">
+        <div data-reveal="left" class="md:col-span-4 bg-surface-container border-4 border-black shadow-hard-lg p-6 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col justify-center items-center text-center hover:-translate-y-1 transition-transform">
           <span class="material-symbols-outlined text-7xl text-tertiary">groups</span>
           <h3 class="font-display text-headline-md uppercase mt-3 text-secondary">Squad Up</h3>
         </div>
 
         <!-- Pro setup -->
-        <div class="md:col-span-8 bg-surface-container border-4 border-black shadow-hard-lg p-6 md:p-8 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div data-reveal class="md:col-span-8 bg-surface-container border-4 border-black shadow-hard-lg p-6 md:p-8 halftone-bg relative overflow-hidden min-h-[220px] flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:-translate-y-1 transition-transform">
           <div class="max-w-md">
             <h3 class="font-display text-headline-md uppercase text-secondary mb-2">Pro Arena Vibes</h3>
             <p class="font-body text-body-md text-on-surface-variant bg-surface/70 p-3 border border-outline-variant">
@@ -347,18 +646,97 @@
       </div>
     </section>
 
+    <!-- BATTLE PLAN · pinned scroll timeline -->
+    <section class="bg-surface-dim border-y-8 border-black relative">
+      <div class="px-5 md:px-10 pt-12 md:pt-20 max-w-7xl mx-auto w-full">
+        <div class="flex items-end justify-between gap-4 flex-wrap">
+          <h2 class="font-display text-headline-lg uppercase inline-block border-b-4 border-secondary-fixed pb-2" data-reveal>
+            How the night<br class="md:hidden"/> goes down.
+          </h2>
+          <span class="font-mono text-label-mono uppercase text-on-surface-variant" data-reveal="right">SCROLL ↓</span>
+        </div>
+      </div>
+
+      <div class="timeline-stage" id="timeline-stage">
+        <div class="timeline-progress" id="timeline-progress" style="width:0%"></div>
+        <div class="timeline-track">
+
+          <div class="timeline-pane active" data-pane="0">
+            <div class="max-w-3xl text-center px-4">
+              <div class="font-mono text-label-mono uppercase text-secondary-fixed mb-4">09:00 · DOORS</div>
+              <h3 class="font-display text-display-lg uppercase bold-strike leading-[.85]">CHECK<br/>IN.</h3>
+              <p class="font-body text-body-lg text-on-surface-variant mt-6 max-w-xl mx-auto">
+                Roll up with your squad. Hand the front table $25 cash. Get your wristbands. Loosen up.
+              </p>
+            </div>
+          </div>
+
+          <div class="timeline-pane" data-pane="1">
+            <div class="max-w-3xl text-center px-4">
+              <div class="font-mono text-label-mono uppercase text-secondary-fixed mb-4">10:00 · TIP</div>
+              <h3 class="font-display text-display-lg uppercase chrome-text leading-[.85]">FIRST<br/>WHISTLE.</h3>
+              <p class="font-body text-body-lg text-on-surface-variant mt-6 max-w-xl mx-auto">
+                Pool play kicks off. Every squad gets games. No bench warmers — everybody throws.
+              </p>
+            </div>
+          </div>
+
+          <div class="timeline-pane" data-pane="2">
+            <div class="max-w-3xl text-center px-4">
+              <div class="font-mono text-label-mono uppercase text-tertiary mb-4">MIDDAY · ELIM</div>
+              <h3 class="font-display text-display-lg uppercase leading-[.85] text-tertiary">SINGLE<br/>ELIM.</h3>
+              <p class="font-body text-body-lg text-on-surface-variant mt-6 max-w-xl mx-auto">
+                Top squads bracket up. One loss and you're out. Crowd gets loud. Nerves get real.
+              </p>
+            </div>
+          </div>
+
+          <div class="timeline-pane" data-pane="3">
+            <div class="max-w-3xl text-center px-4">
+              <div class="font-mono text-label-mono uppercase text-secondary-fixed mb-4">FINAL · GLORY</div>
+              <h3 class="font-display text-display-lg uppercase bold-strike leading-[.85]">LIFT<br/>THE CHROME.</h3>
+              <p class="font-body text-body-lg text-on-surface-variant mt-6 max-w-xl mx-auto">
+                One squad walks out of Springs Church a legend. Pizza, photos, bragging rights for the year.
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Reverse marquee -->
+    <div class="bg-primary-container border-y-4 border-black overflow-hidden py-3">
+      <div class="marquee">
+        <div class="marquee-track marquee-reverse font-display text-headline-md uppercase text-on-primary-container font-black">
+          <span>LIFT THE CHROME</span><span>◆</span>
+          <span>ONE NIGHT</span><span>◆</span>
+          <span>ONE CUP</span><span>◆</span>
+          <span>NO MERCY</span><span>◆</span>
+          <span>SAT · 08·22</span><span>◆</span>
+          <span>LIFT THE CHROME</span><span>◆</span>
+          <span>ONE NIGHT</span><span>◆</span>
+          <span>ONE CUP</span><span>◆</span>
+          <span>NO MERCY</span><span>◆</span>
+          <span>SAT · 08·22</span><span>◆</span>
+        </div>
+      </div>
+    </div>
+
     <!-- Hype block -->
-    <section class="px-5 md:px-10 py-12 md:py-20 w-full bg-surface-container-high border-y-8 border-black relative overflow-hidden">
+    <section class="px-5 md:px-10 py-16 md:py-24 w-full bg-surface-container-high border-b-8 border-black relative overflow-hidden">
       <div class="absolute inset-0 halftone-bg opacity-30"></div>
+      <div class="ball cobalt floaty parallax absolute -top-10 -left-10 hidden md:block" data-parallax="0.2" style="width:160px;height:160px;"></div>
+      <div class="ball floaty-slow parallax absolute -bottom-10 -right-10 hidden md:block" data-parallax="0.18" style="width:200px;height:200px;animation-delay:-3s;"></div>
       <div class="max-w-5xl mx-auto relative z-10 text-center">
-        <h2 class="font-display text-headline-lg uppercase text-secondary border-l-8 border-secondary-fixed pl-4 inline-block text-left">
-          NO MERCY<br/>PROMISED.
+        <h2 class="font-display text-display-lg uppercase text-secondary leading-[.9]" data-reveal="scale">
+          NO MERCY<br/><span class="bold-strike">PROMISED.</span>
         </h2>
-        <p class="font-body text-body-lg text-on-surface-variant max-w-2xl mx-auto mt-6 bg-surface p-4 border-2 border-outline-variant shadow-hard">
+        <p class="font-body text-body-lg text-on-surface-variant max-w-2xl mx-auto mt-8 bg-surface p-5 border-4 border-black shadow-hard" data-reveal>
           This isn't gym class. Squads from churches across the Springs. One walks out lifting the chrome.
           Six players per team, four to compete. We pair you up if you don't have six.
         </p>
-        <a href="#/register" class="press inline-block mt-8 bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md uppercase font-black px-8 py-5 border-4 border-black shadow-hard-lg">
+        <a href="#/register" class="magnetic press inline-block mt-10 bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md uppercase font-black px-8 py-5 border-4 border-black shadow-hard-lg">
           CLAIM YOUR SPOT →
         </a>
       </div>
@@ -384,10 +762,10 @@
               CLAIM<br/>YOUR<br/><span class="text-secondary-fixed">SPOT</span>
             </h1>
             <p class="font-mono text-label-mono uppercase text-on-surface-variant max-w-md border-l-4 border-secondary-fixed pl-3">
-              ENTER SQUAD INTEL · LOCK IN ROSTER · PAY $25 VIA CCB
+              ENTER SQUAD INTEL · LOCK IN ROSTER · BRING $25 CASH ON GAME DAY
             </p>
             <div class="absolute top-0 right-0 bg-secondary-fixed text-on-secondary-fixed border-4 border-black px-3 py-1 rot-6 shadow-hard font-mono text-label-mono uppercase">
-              ENTRY · $25
+              SAT · 08·22
             </div>
           </header>
 
@@ -486,13 +864,13 @@
 
             <!-- Submit -->
             <button id="submit-btn" type="submit"
-              class="press w-full bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md md:text-headline-lg uppercase font-black border-4 border-black py-5 px-6 shadow-hard-cobalt-lg flex items-center justify-center gap-3">
-              <span id="submit-label">PROCEED TO PAYMENT · $25</span>
+              class="magnetic press w-full bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md md:text-headline-lg uppercase font-black border-4 border-black py-5 px-6 shadow-hard-cobalt-lg flex items-center justify-center gap-3">
+              <span id="submit-label">LOCK IN MY SQUAD</span>
               <span class="material-symbols-outlined text-3xl">arrow_forward</span>
             </button>
 
             <p class="text-center font-mono text-label-mono-sm uppercase text-on-surface-variant">
-              Squad locks in once payment clears via CCB.
+              Bring $25 cash on Saturday Aug 22 · pay at the door
             </p>
           </form>
 
@@ -506,48 +884,49 @@
   <!-- ===== SUCCESS PAGE ===== -->
   <section id="page-success" class="page">
     <div class="px-5 md:px-10 py-12 md:py-20 max-w-3xl mx-auto">
-      <div class="bg-surface-container border-4 border-black shadow-hard-lime p-6 md:p-10 relative">
-        <div class="hazard-stripes h-4 absolute top-0 left-0 right-0"></div>
-        <div class="hazard-stripes h-4 absolute bottom-0 left-0 right-0"></div>
-        <div class="pt-8 pb-8 text-center">
-          <div class="inline-flex items-center justify-center w-24 h-24 bg-secondary-fixed border-4 border-black shadow-hard mb-6">
-            <span class="material-symbols-outlined text-6xl text-on-secondary-fixed">check</span>
-          </div>
-          <h1 class="font-display text-headline-lg uppercase text-secondary leading-none mb-3">SQUAD LOCKED IN</h1>
-          <p class="font-body text-body-lg text-on-surface-variant max-w-md mx-auto mb-6">
-            Payment received. Your squad's officially in the Springs Cup.
-            Confirmation email is on its way.
-          </p>
-          <div id="success-team" class="font-mono text-label-mono uppercase bg-surface-dim border-2 border-outline-variant inline-block px-4 py-2 mb-8"></div>
-          <div class="flex flex-col sm:flex-row gap-3 justify-center">
-            <a href="#/squads" class="press bg-primary-container text-on-primary-container font-mono text-label-mono uppercase font-bold px-6 py-3 border-4 border-black shadow-hard">VIEW SQUADS</a>
-            <a href="#/home" class="press bg-surface-container text-secondary font-mono text-label-mono uppercase font-bold px-6 py-3 border-4 border-black shadow-hard">BACK TO HOME</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+      <div class="relative">
+        <div class="absolute inset-0 bg-primary-container border-4 border-black translate-x-2 translate-y-2 z-0"></div>
+        <div class="bg-surface-container border-4 border-black shadow-hard-lime p-6 md:p-10 relative z-10 overflow-hidden">
+          <div class="hazard-stripes h-4 absolute top-0 left-0 right-0"></div>
+          <div class="hazard-stripes h-4 absolute bottom-0 left-0 right-0"></div>
+          <div class="pt-8 pb-8 text-center">
+            <div class="inline-flex items-center justify-center w-24 h-24 bg-secondary-fixed border-4 border-black shadow-hard mb-6">
+              <span class="material-symbols-outlined text-6xl text-on-secondary-fixed">check</span>
+            </div>
+            <h1 class="font-display text-display-lg uppercase text-secondary leading-[.9] mb-2">YOU'RE<br/><span class="bold-strike">IN.</span></h1>
+            <p class="font-body text-body-lg text-on-surface-variant max-w-md mx-auto mt-4 mb-6">
+              Squad locked in. Confirmation email is on its way.
+            </p>
+            <div id="success-team" class="font-mono text-label-mono uppercase bg-surface-dim border-2 border-outline-variant inline-block px-4 py-2 mb-8"></div>
 
-  <!-- ===== PENDING PAGE (after register, before CCB) ===== -->
-  <section id="page-pending" class="page">
-    <div class="px-5 md:px-10 py-12 md:py-20 max-w-3xl mx-auto">
-      <div class="bg-surface-container border-4 border-black shadow-hard-cobalt-lg p-6 md:p-10 relative">
-        <div class="text-center">
-          <div class="inline-flex items-center justify-center w-24 h-24 bg-primary-container border-4 border-black shadow-hard mb-6">
-            <span class="material-symbols-outlined text-6xl text-on-primary-container">payments</span>
+            <!-- Game day card -->
+            <div class="bg-surface-dim border-4 border-black shadow-hard p-5 md:p-6 max-w-lg mx-auto mb-8 text-left">
+              <div class="font-mono text-label-mono uppercase text-secondary-fixed mb-3">▸ GAME DAY · BRING THIS WITH YOU</div>
+              <div class="grid grid-cols-2 gap-3 font-mono text-label-mono uppercase">
+                <div class="bg-surface-container border-2 border-outline-variant p-3">
+                  <div class="text-on-surface-variant text-[10px] mb-1">WHEN</div>
+                  <div class="font-display text-headline-sm text-secondary">SAT · 08·22</div>
+                </div>
+                <div class="bg-surface-container border-2 border-outline-variant p-3">
+                  <div class="text-on-surface-variant text-[10px] mb-1">DOORS / TIP</div>
+                  <div class="font-display text-headline-sm text-secondary">9A / 10A</div>
+                </div>
+                <div class="bg-surface-container border-2 border-outline-variant p-3">
+                  <div class="text-on-surface-variant text-[10px] mb-1">WHERE</div>
+                  <div class="font-display text-headline-sm text-secondary">SPRINGS CHURCH</div>
+                </div>
+                <div class="bg-secondary-fixed text-on-secondary-fixed border-2 border-black p-3 shadow-hard">
+                  <div class="text-[10px] mb-1">BRING</div>
+                  <div class="font-display text-headline-sm">$25 CASH</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+              <a href="#/squads" class="magnetic press bg-primary-container text-on-primary-container font-mono text-label-mono uppercase font-bold px-6 py-3 border-4 border-black shadow-hard">VIEW SQUADS</a>
+              <a href="#/playbook" class="magnetic press bg-surface-container text-secondary font-mono text-label-mono uppercase font-bold px-6 py-3 border-4 border-black shadow-hard">PLAYBOOK</a>
+            </div>
           </div>
-          <h1 class="font-display text-headline-lg uppercase text-secondary leading-none mb-3">SQUAD ON DECK</h1>
-          <p class="font-body text-body-lg text-on-surface-variant max-w-md mx-auto mb-6">
-            Roster saved. One last move: pay $25 via Springs Church (CCB) to lock in your spot.
-          </p>
-          <div id="pending-team" class="font-mono text-label-mono uppercase bg-surface-dim border-2 border-outline-variant inline-block px-4 py-2 mb-8"></div>
-          <div class="flex flex-col sm:flex-row gap-3 justify-center">
-            <button id="pay-btn" class="press bg-secondary-fixed text-on-secondary-fixed font-display text-headline-md uppercase font-black px-7 py-4 border-4 border-black shadow-hard">PAY $25 NOW →</button>
-            <a href="#/squads" class="press bg-surface-container border-4 border-black px-6 py-4 text-secondary font-mono text-label-mono uppercase font-bold shadow-hard">VIEW SQUADS</a>
-          </div>
-          <p class="font-mono text-label-mono-sm uppercase text-on-surface-variant mt-6">
-            Payment opens in a new tab. Your squad shows as PENDING until it clears.
-          </p>
         </div>
       </div>
     </div>
@@ -558,22 +937,18 @@
     <div class="px-5 md:px-10 py-10 md:py-14 max-w-7xl mx-auto w-full">
       <header class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 md:mb-10">
         <div>
-          <h1 class="font-display text-display-lg uppercase text-secondary leading-none">REGISTERED<br/><span class="text-secondary-fixed">SQUADS</span></h1>
-          <p class="font-mono text-label-mono uppercase text-on-surface-variant mt-3">Live roster · pending squads aren't paid yet</p>
+          <h1 class="font-display text-display-lg uppercase text-secondary leading-none" data-reveal>REGISTERED<br/><span class="text-secondary-fixed">SQUADS</span></h1>
+          <p class="font-mono text-label-mono uppercase text-on-surface-variant mt-3" data-reveal>Live roster · pay $25 cash at the door on game day</p>
         </div>
-        <a href="#/register" class="press bg-secondary-fixed text-on-secondary-fixed font-mono text-label-mono uppercase font-bold px-5 py-3 border-4 border-black shadow-hard self-start">+ ADD YOUR SQUAD</a>
+        <a href="#/register" class="magnetic press bg-secondary-fixed text-on-secondary-fixed font-mono text-label-mono uppercase font-bold px-5 py-3 border-4 border-black shadow-hard self-start">+ ADD YOUR SQUAD</a>
       </header>
 
-      <div id="squad-stats" class="grid grid-cols-3 gap-3 md:gap-4 mb-8">
-        <div class="bg-surface-container border-4 border-black shadow-hard p-3 md:p-5 text-center">
+      <div id="squad-stats" class="grid grid-cols-2 gap-3 md:gap-4 mb-8">
+        <div data-reveal class="bg-surface-container border-4 border-black shadow-hard p-3 md:p-5 text-center">
           <div data-stat="locked" class="font-display text-headline-md font-black text-secondary-fixed">0</div>
-          <div class="font-mono text-label-mono-sm uppercase text-on-surface-variant mt-1">LOCKED IN</div>
+          <div class="font-mono text-label-mono-sm uppercase text-on-surface-variant mt-1">SQUADS IN</div>
         </div>
-        <div class="bg-surface-container border-4 border-black shadow-hard p-3 md:p-5 text-center">
-          <div data-stat="pending" class="font-display text-headline-md font-black text-tertiary">0</div>
-          <div class="font-mono text-label-mono-sm uppercase text-on-surface-variant mt-1">PENDING</div>
-        </div>
-        <div class="bg-surface-container border-4 border-black shadow-hard p-3 md:p-5 text-center">
+        <div data-reveal style="transition-delay:.1s" class="bg-surface-container border-4 border-black shadow-hard p-3 md:p-5 text-center">
           <div data-stat="churches" class="font-display text-headline-md font-black text-primary">0</div>
           <div class="font-mono text-label-mono-sm uppercase text-on-surface-variant mt-1">CHURCHES</div>
         </div>
@@ -602,7 +977,7 @@
       <div class="space-y-5 md:space-y-6">
 
         <!-- Rule card -->
-        <article class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
           <div class="bg-secondary-fixed text-on-secondary-fixed font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">01 · WHO PLAYS</div>
           <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">MS + HS Students</h2>
           <p class="font-body text-body-md text-on-surface-variant">
@@ -611,7 +986,7 @@
           </p>
         </article>
 
-        <article class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
           <div class="bg-primary-container text-on-primary-container font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">02 · SQUAD SIZE</div>
           <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">6 on the Roster · 4 on the Court</h2>
           <p class="font-body text-body-md text-on-surface-variant">
@@ -620,16 +995,25 @@
           </p>
         </article>
 
-        <article class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
           <div class="bg-tertiary text-on-secondary-fixed font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">03 · ENTRY</div>
-          <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">$25 / squad</h2>
+          <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">$25 / squad · cash at the door</h2>
           <p class="font-body text-body-md text-on-surface-variant">
-            Covers the gym, refs, balls, and pizza after. Paid through Springs Church (CCB) when you register.
-            Squads aren't locked in until payment clears.
+            Covers the gym, refs, balls, and pizza after. Bring $25 cash on game day — pay the front table when you check in.
+            No online payment. Easy.
           </p>
         </article>
 
-        <article class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+          <div class="bg-primary-container text-on-primary-container font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">⌖ · WHEN + WHERE</div>
+          <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">Sat · Aug 22 · Springs Church</h2>
+          <p class="font-body text-body-md text-on-surface-variant">
+            Doors at 9 AM. First whistle at 10 AM. Pool play, then bracket, then a champion.
+            We aim to wrap mid-afternoon. Pizza after.
+          </p>
+        </article>
+
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
           <div class="bg-secondary-fixed text-on-secondary-fixed font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">04 · FORMAT</div>
           <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">Round Robin → Single Elim</h2>
           <p class="font-body text-body-md text-on-surface-variant">
@@ -638,10 +1022,11 @@
           </p>
         </article>
 
-        <article class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
           <div class="bg-primary-container text-on-primary-container font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">05 · WHAT TO BRING</div>
           <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">Yourself, Mostly</h2>
           <ul class="font-body text-body-md text-on-surface-variant space-y-2 list-none mt-2">
+            <li class="flex gap-2"><span class="text-secondary-fixed font-bold">▸</span> $25 cash for entry (handed to the front table at check-in)</li>
             <li class="flex gap-2"><span class="text-secondary-fixed font-bold">▸</span> Athletic shoes (no boots / sandals)</li>
             <li class="flex gap-2"><span class="text-secondary-fixed font-bold">▸</span> Squad-color shirts if you want (optional, looks 🔥 in photos)</li>
             <li class="flex gap-2"><span class="text-secondary-fixed font-bold">▸</span> Water bottle</li>
@@ -649,7 +1034,7 @@
           </ul>
         </article>
 
-        <article class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
+        <article data-reveal class="bg-surface-container border-4 border-black shadow-hard-lg p-5 md:p-7 relative halftone-bg">
           <div class="bg-tertiary text-on-secondary-fixed font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">06 · RULES OF WAR</div>
           <h2 class="font-display text-headline-md uppercase text-secondary mt-3 mb-2">Standard Dodgeball</h2>
           <ul class="font-body text-body-md text-on-surface-variant space-y-2 list-none mt-2">
@@ -660,7 +1045,7 @@
           </ul>
         </article>
 
-        <article class="bg-secondary-fixed text-on-secondary-fixed border-4 border-black shadow-hard-lg p-5 md:p-7 relative">
+        <article data-reveal="scale" class="bg-secondary-fixed text-on-secondary-fixed border-4 border-black shadow-hard-lg p-5 md:p-7 relative">
           <div class="bg-on-secondary-fixed text-secondary-fixed font-mono text-label-mono uppercase font-bold px-3 py-1 border-4 border-black absolute -top-4 left-5 shadow-hard">07 · QUESTIONS?</div>
           <h2 class="font-display text-headline-md uppercase mt-3 mb-2">Hit Up Anthem Youth</h2>
           <p class="font-body text-body-md">
@@ -698,18 +1083,21 @@
 </nav>
 
 <!-- ============ FOOTER ============ -->
-<footer class="hidden md:block border-t-4 border-black bg-surface-container-low px-10 py-8">
-  <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+<footer class="border-t-4 border-black bg-surface-container-low px-5 md:px-10 py-8 mb-20 md:mb-0">
+  <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
     <div class="font-mono text-label-mono uppercase text-on-surface-variant">
-      © Springs Cup · Hosted by Springs Church · No mercy promised
+      © Springs Cup · Sat · Aug 22 · Springs Church
     </div>
-    <div class="flex gap-4 font-mono text-label-mono uppercase">
+    <div class="flex flex-wrap justify-center gap-4 font-mono text-label-mono uppercase">
       <a href="mailto:joshua@springs.church" class="text-secondary-fixed underline hover:text-secondary-fixed-dim">CONTACT</a>
       <a href="#/playbook" class="text-on-surface-variant hover:text-secondary">RULES</a>
       <a href="https://www.springs.church" target="_blank" rel="noopener" class="text-on-surface-variant hover:text-secondary">SPRINGS CHURCH ↗</a>
     </div>
   </div>
 </footer>
+
+<!-- Custom cursor (desktop only) -->
+<div class="custom-cursor hidden md:block" id="cursor"></div>
 
 <!-- ============ TOAST ============ -->
 <div id="toast" class="toast">
@@ -730,18 +1118,15 @@
     MIN_PLAYERS: 4,
     ENTRY_FEE: 25,
 
-    // PHASE 2 (Apps Script + Sheet) — paste your deployed Web app URL here
-    // Empty string = local-only mode (registers persist in browser only)
+    // Optional Apps Script + Sheet backend.
+    // Empty string = local-only mode (registers persist in browser only).
     BACKEND_URL: '',
 
-    // PHASE 3 (CCB form) — paste your CCB registration form URL here
-    // Empty string = "simulated payment" demo button
-    CCB_FORM_URL: '',
-
     CONTACT_EMAIL: 'joshua@springs.church',
-
-    // Site URL used in OG and back-redirects (CCB → Apps Script → here)
     SITE_URL: 'https://springscup.com/',
+
+    // Game day — Saturday August 22, 2026 · doors 9A · first whistle 10A
+    EVENT_AT: new Date('2026-08-22T10:00:00-06:00'), // Mountain time (MDT)
   };
 
   // -------------------- STATE --------------------
@@ -774,7 +1159,7 @@
   }
 
   // -------------------- ROUTING --------------------
-  const VALID_ROUTES = ['home', 'register', 'squads', 'playbook', 'pending', 'success'];
+  const VALID_ROUTES = ['home', 'register', 'squads', 'playbook', 'success'];
 
   function currentRoute() {
     const hash = (location.hash || '#/home').replace(/^#\//, '').split('?')[0];
@@ -812,13 +1197,13 @@
     // Page-specific renders
     if (route === 'squads') renderSquads();
     if (route === 'register') ensureRosterRow();
-    if (route === 'pending') renderPending();
     if (route === 'success') renderSuccess();
 
-    // Scroll top on nav (but not on initial load with paid=)
+    // Refresh motion bindings for whatever just mounted
     if (!document._initialLoad) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
+    queueMotionRefresh();
   }
 
   window.addEventListener('hashchange', render);
@@ -864,14 +1249,6 @@
     const data = await res.json();
     if (data.error) throw new Error(data.error);
     return data.team;
-  }
-
-  async function markPaidLocal(teamId) {
-    // Local fallback only — Apps Script handles real markPaid via CCB redirect
-    const teams = JSON.parse(localStorage.getItem('sc_teams') || '[]');
-    const t = teams.find(t => t.id === teamId);
-    if (t) { t.status = 'LOCKED_IN'; localStorage.setItem('sc_teams', JSON.stringify(teams)); }
-    state.teams = teams;
   }
 
   // -------------------- ROSTER (form rows) --------------------
@@ -990,7 +1367,7 @@
         return;
       }
 
-      // Build team object
+      // Build team object — locked in immediately (no online payment)
       const team = {
         id: uid(),
         teamName,
@@ -1000,7 +1377,7 @@
         captainPhone,
         adultLeader,
         players,
-        status: 'PENDING',
+        status: 'LOCKED_IN',
         createdAt: Date.now(),
       };
 
@@ -1010,15 +1387,14 @@
       const label = $('#submit-label');
       const oldLabel = label.textContent;
       btn.disabled = true;
-      label.textContent = 'SAVING...';
+      label.textContent = 'LOCKING IN...';
 
       try {
         const saved = await registerTeam(team);
         state.pendingTeam = saved;
-        // store last team id locally for return-from-CCB recognition
         try { localStorage.setItem('sc_lastTeamId', saved.id); } catch {}
-        showToast('Squad saved · pay to lock in', 'check');
-        navigate('pending');
+        showToast('Squad locked in', 'check');
+        navigate('success');
       } catch (err) {
         console.error(err);
         showToast(err.message || 'Could not save squad', 'error');
@@ -1028,37 +1404,6 @@
         label.textContent = oldLabel;
       }
     });
-  }
-
-  // -------------------- PENDING / PAYMENT --------------------
-  function renderPending() {
-    const team = state.pendingTeam;
-    if (!team) {
-      // No pending team in session — bounce to register
-      navigate('register');
-      return;
-    }
-    $('#pending-team').textContent = team.teamName + ' · ' + team.church;
-    $('#pay-btn').onclick = () => goToPayment(team);
-  }
-
-  function goToPayment(team) {
-    if (CONFIG.CCB_FORM_URL) {
-      // Pre-fill team data in CCB form via URL params
-      const url = new URL(CONFIG.CCB_FORM_URL);
-      url.searchParams.set('teamId', team.id);
-      url.searchParams.set('teamName', team.teamName);
-      url.searchParams.set('email', team.captainEmail);
-      url.searchParams.set('captain', team.captainName);
-      window.open(url.toString(), '_blank', 'noopener');
-      showToast('Payment opened in new tab', 'open_in_new');
-    } else {
-      // Demo mode — simulate payment
-      if (!confirm('Demo mode: simulate payment received? (CCB_FORM_URL not configured yet)')) return;
-      markPaidLocal(team.id).then(() => {
-        navigate('success');
-      });
-    }
   }
 
   // -------------------- SUCCESS --------------------
@@ -1081,12 +1426,12 @@
 
     // Stats
     const locked = teams.filter(t => t.status === 'LOCKED_IN').length;
-    const pending = teams.filter(t => t.status !== 'LOCKED_IN').length;
     const churches = new Set(teams.map(t => String(t.church || '').trim().toUpperCase()).filter(Boolean)).size;
 
-    $('[data-stat="locked"]').textContent = locked;
-    $('[data-stat="pending"]').textContent = pending;
-    $('[data-stat="churches"]').textContent = churches;
+    const lockedEl = $('[data-stat="locked"]');
+    const churchesEl = $('[data-stat="churches"]');
+    if (lockedEl) lockedEl.textContent = locked;
+    if (churchesEl) churchesEl.textContent = churches;
 
     // Update churches datalist for the form
     const dl = $('#church-list');
@@ -1098,9 +1443,9 @@
     // Update home page status
     const homeStatus = $('#hero-status');
     if (homeStatus) {
-      const total = locked + pending;
+      const total = teams.length;
       homeStatus.textContent = total > 0
-        ? `${total} ${total === 1 ? 'SQUAD' : 'SQUADS'} IN · REGISTRATION OPEN`
+        ? `${total} ${total === 1 ? 'SQUAD' : 'SQUADS'} LOCKED IN`
         : 'REGISTRATION OPEN';
     }
     const teamsStat = $('[data-stat="teams"]');
@@ -1158,51 +1503,451 @@
     `;
   }
 
+  // -------------------- MOTION LAYER --------------------
+
+  // ---- Scroll reveals (IntersectionObserver) ----
+  let revealObs = null;
+  function bindReveals() {
+    if (!('IntersectionObserver' in window)) {
+      $$('[data-reveal]').forEach(el => el.classList.add('in'));
+      return;
+    }
+    if (!revealObs) {
+      revealObs = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            revealObs.unobserve(e.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+    }
+    $$('[data-reveal]:not(.in)').forEach(el => revealObs.observe(el));
+  }
+
+  // ---- Letter cascade for hero headline ----
+  function cascadeLetters() {
+    $$('[data-cascade]').forEach(el => {
+      if (el.dataset.cascaded) return;
+      const text = el.textContent;
+      el.textContent = '';
+      [...text].forEach((c, i) => {
+        const span = document.createElement('span');
+        span.className = 'letter';
+        span.textContent = c === ' ' ? ' ' : c;
+        span.style.transitionDelay = (i * 0.04) + 's';
+        if (el.style.getPropertyValue('--cascade-delay')) {
+          const extra = parseFloat(el.style.getPropertyValue('--cascade-delay')) || 0;
+          span.style.transitionDelay = (extra + i * 0.04) + 's';
+        }
+        el.appendChild(span);
+      });
+      el.dataset.cascaded = '1';
+    });
+  }
+
+  // ---- Magnetic buttons ----
+  function bindMagnetics() {
+    $$('.magnetic').forEach(el => {
+      if (el.dataset.magnetic) return;
+      el.dataset.magnetic = '1';
+      const strength = 0.25;
+      el.addEventListener('mousemove', (e) => {
+        const r = el.getBoundingClientRect();
+        const x = e.clientX - r.left - r.width / 2;
+        const y = e.clientY - r.top - r.height / 2;
+        el.style.transform = `translate(${x * strength}px, ${y * strength}px)`;
+      });
+      el.addEventListener('mouseleave', () => {
+        el.style.transform = '';
+      });
+    });
+  }
+
+  // ---- Hero parallax ----
+  let parallaxRAF = null;
+  let mouseX = 0, mouseY = 0;
+  function bindParallax() {
+    const hero = $('#hero');
+    if (!hero) return;
+    const layers = $$('.parallax', hero);
+    hero.addEventListener('mousemove', (e) => {
+      const r = hero.getBoundingClientRect();
+      mouseX = (e.clientX - r.left - r.width / 2) / r.width;
+      mouseY = (e.clientY - r.top - r.height / 2) / r.height;
+      if (!parallaxRAF) {
+        parallaxRAF = requestAnimationFrame(() => {
+          layers.forEach(layer => {
+            const k = parseFloat(layer.dataset.parallax || '0.1');
+            const x = mouseX * k * 80;
+            const y = mouseY * k * 80;
+            layer.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+          });
+          parallaxRAF = null;
+        });
+      }
+    });
+    hero.addEventListener('mouseleave', () => {
+      layers.forEach(layer => { layer.style.transform = ''; });
+    });
+  }
+
+  // ---- Countdown clock ----
+  let countdownInterval = null;
+  const lastDigits = { d: null, h: null, m: null, s: null };
+  function startCountdown() {
+    const target = CONFIG.EVENT_AT.getTime();
+    const cells = {
+      d: $('[data-cd="d"]'),
+      h: $('[data-cd="h"]'),
+      m: $('[data-cd="m"]'),
+      s: $('[data-cd="s"]'),
+    };
+    if (!cells.d) return;
+
+    function pad(n) { return String(Math.max(0, n)).padStart(2, '0'); }
+    function tick() {
+      const diff = target - Date.now();
+      if (diff <= 0) {
+        Object.keys(cells).forEach(k => { if (cells[k]) cells[k].textContent = '00'; });
+        $('#hero-status').textContent = 'GAME ON — SEE YOU AT SPRINGS CHURCH';
+        clearInterval(countdownInterval);
+        return;
+      }
+      const days = Math.floor(diff / 86400000);
+      const hours = Math.floor((diff / 3600000) % 24);
+      const mins = Math.floor((diff / 60000) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+      const next = { d: pad(days), h: pad(hours), m: pad(mins), s: pad(secs) };
+      Object.keys(next).forEach(k => {
+        const el = cells[k]; if (!el) return;
+        if (next[k] !== lastDigits[k]) {
+          el.textContent = next[k];
+          if (k === 's') el.setAttribute('data-text', next[k]);
+          const cell = el.closest('.flip-cell');
+          if (cell) {
+            cell.classList.remove('flip');
+            void cell.offsetWidth; // restart anim
+            cell.classList.add('flip');
+          }
+          lastDigits[k] = next[k];
+        }
+      });
+    }
+    tick();
+    clearInterval(countdownInterval);
+    countdownInterval = setInterval(tick, 1000);
+  }
+
+  // ---- Stat counter ----
+  function animateCounter(el, to, dur = 1200) {
+    const from = 0;
+    const start = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = Math.floor(from + (to - from) * eased);
+      if (t < 1) requestAnimationFrame(step);
+      else el.textContent = to;
+    }
+    requestAnimationFrame(step);
+  }
+  function bindStatCounters() {
+    $$('[data-count]').forEach(el => {
+      if (el.dataset.bound) return;
+      el.dataset.bound = '1';
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          if (e.isIntersecting) {
+            const target = parseInt(el.dataset.count, 10) || 0;
+            animateCounter(el, target);
+            obs.disconnect();
+          }
+        });
+      }, { threshold: 0.4 });
+      obs.observe(el);
+    });
+  }
+
+  // ---- Pinned timeline (GSAP ScrollTrigger) ----
+  let timelineInited = false;
+  function initTimeline() {
+    if (timelineInited) return;
+    const stage = document.getElementById('timeline-stage');
+    if (!stage || !window.gsap || !window.ScrollTrigger) return;
+    timelineInited = true;
+    gsap.registerPlugin(ScrollTrigger);
+
+    const panes = $$('.timeline-pane', stage);
+    const progress = document.getElementById('timeline-progress');
+
+    ScrollTrigger.create({
+      trigger: stage,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (self) => {
+        const p = self.progress;
+        if (progress) progress.style.width = (p * 100) + '%';
+        const idx = Math.min(panes.length - 1, Math.floor(p * panes.length));
+        panes.forEach((pane, i) => pane.classList.toggle('active', i === idx));
+      },
+    });
+  }
+
+  // ---- Custom cursor ----
+  function bindCursor() {
+    const cursor = document.getElementById('cursor');
+    if (!cursor) return;
+    if (window.matchMedia('(hover: none)').matches) { cursor.remove(); return; }
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    document.addEventListener('mousemove', (e) => { tx = e.clientX; ty = e.clientY; });
+    document.addEventListener('mousedown', () => cursor.classList.add('is-down'));
+    document.addEventListener('mouseup', () => cursor.classList.remove('is-down'));
+    document.addEventListener('mouseover', (e) => {
+      const hover = e.target.closest('a, button, .magnetic, [role=button]');
+      cursor.classList.toggle('is-hover', !!hover);
+    });
+    (function loop() {
+      cx += (tx - cx) * 0.22;
+      cy += (ty - cy) * 0.22;
+      cursor.style.left = cx + 'px';
+      cursor.style.top = cy + 'px';
+      requestAnimationFrame(loop);
+    })();
+  }
+
+  // ---- 3D chrome cup (three.js) ----
+  let cupInited = false;
+  function initCup() {
+    if (cupInited) return;
+    const canvas = document.getElementById('cup-canvas');
+    const stage = document.getElementById('cup-stage');
+    if (!canvas || !stage || !window.THREE) return;
+
+    // WebGL support / fallback
+    let gl;
+    try { gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl'); } catch (e) {}
+    if (!gl) { showCupFallback(); return; }
+    cupInited = true;
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const THREE = window.THREE;
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+    camera.position.set(0, 0.05, 3.9);
+    camera.lookAt(0, -0.04, 0);
+
+    // Brand-colored chrome environment (gradient equirect → PMREM)
+    function gradientEquirect() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.00, '#3a52ff');   // cobalt sky
+      g.addColorStop(0.40, '#0b0b0b');
+      g.addColorStop(0.49, '#ffffff');   // bright horizon streak (specular)
+      g.addColorStop(0.55, '#0b0b0b');
+      g.addColorStop(1.00, '#c3f400');   // lime floor
+      x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+      // soft bright blobs for lively reflections
+      const blob = (cx, cy, r, col) => { const rg = x.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(0, 0, 512, 256); };
+      blob(120, 70, 90, 'rgba(188,194,255,0.8)');
+      blob(400, 60, 70, 'rgba(255,255,255,0.7)');
+      blob(300, 210, 80, 'rgba(195,244,0,0.5)');
+      const tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      return tex;
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const eqTex = gradientEquirect();
+    const envMap = pmrem.fromEquirectangular(eqTex).texture;
+    scene.environment = envMap;
+    eqTex.dispose();
+
+    // Lights for extra definition + brand rim glow
+    scene.add(new THREE.AmbientLight(0xffffff, 0.18));
+    const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(3, 5, 4); scene.add(key);
+    const rimCobalt = new THREE.PointLight(0x2e46ff, 5, 24); rimCobalt.position.set(-4, 1.5, 3); scene.add(rimCobalt);
+    const rimLime = new THREE.PointLight(0xc3f400, 4, 24); rimLime.position.set(4, -2, 2.5); scene.add(rimLime);
+
+    // Stanley-Cup-style silhouette: stacked ring barrel + tapered neck + flared hollow bowl
+    function cupProfile() {
+      const p = [];
+      const V = (r, y) => p.push(new THREE.Vector2(r, y));
+      V(0.00, 0.00); V(0.30, 0.00); V(0.50, 0.02); V(0.52, 0.05);
+      let y = 0.07;
+      for (let i = 0; i < 5; i++) {           // five name-ring bands
+        V(0.50, y); V(0.50, y + 0.060); V(0.485, y + 0.070); V(0.50, y + 0.075);
+        y += 0.082;
+      }
+      V(0.50, y);                              // top of barrel
+      V(0.30, y + 0.10);                       // shoulder taper
+      V(0.205, y + 0.17);                      // neck
+      V(0.235, y + 0.19); V(0.19, y + 0.21);   // collar
+      V(0.21, y + 0.23);                       // bowl outer flare ↑
+      V(0.30, y + 0.33); V(0.40, y + 0.45); V(0.44, y + 0.55); V(0.45, y + 0.58);
+      V(0.42, y + 0.58);                        // rim thickness
+      V(0.40, y + 0.50); V(0.30, y + 0.38); V(0.18, y + 0.27); V(0.10, y + 0.24);
+      V(0.00, y + 0.235);                       // close hollow bowl at axis
+      return p;
+    }
+
+    const geo = new THREE.LatheGeometry(cupProfile(), 160);
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const cx = (bb.max.x + bb.min.x) / 2, cy = (bb.max.y + bb.min.y) / 2, cz = (bb.max.z + bb.min.z) / 2;
+    geo.translate(-cx, -cy, -cz);
+    const h = bb.max.y - bb.min.y;
+    const targetH = 1.7;
+    const s = targetH / h;
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, metalness: 1.0, roughness: 0.16, envMapIntensity: 1.5, side: THREE.DoubleSide });
+    const cup = new THREE.Mesh(geo, mat);
+    cup.scale.setScalar(s);
+
+    const group = new THREE.Group();
+    group.add(cup);
+    group.rotation.x = -0.06;
+    scene.add(group);
+
+    // Plinth (small base disk) for grounding
+    const baseGeo = new THREE.CylinderGeometry(0.62 * s, 0.66 * s, 0.10, 48);
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.6, roughness: 0.5 });
+    const base = new THREE.Mesh(baseGeo, baseMat);
+    base.position.y = -targetH / 2 - 0.03; // sit just under the cup
+    group.add(base);
+
+    // Interaction
+    let rotY = 0, targetRotY = 0, rotX = -0.06, targetRotX = -0.06;
+    let dragging = false, lastX = 0, lastY = 0, vel = 0.004;
+    function onDown(e) { dragging = true; vel = 0; const pt = e.touches ? e.touches[0] : e; lastX = pt.clientX; lastY = pt.clientY; }
+    function onMove(e) {
+      if (!dragging) return;
+      const pt = e.touches ? e.touches[0] : e;
+      const dx = pt.clientX - lastX, dy = pt.clientY - lastY;
+      lastX = pt.clientX; lastY = pt.clientY;
+      targetRotY += dx * 0.01;
+      targetRotX = Math.max(-0.5, Math.min(0.5, targetRotX + dy * 0.005));
+      vel = dx * 0.01;
+      if (reduceMotion) renderOnce();
+    }
+    function onUp() { dragging = false; }
+    stage.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+
+    function resize() {
+      const w = stage.clientWidth, ht = stage.clientHeight;
+      if (!w || !ht) return;
+      renderer.setSize(w, ht, false);
+      camera.aspect = w / ht;
+      camera.updateProjectionMatrix();
+    }
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+    window.addEventListener('resize', resize);
+    resize();
+
+    function renderOnce() {
+      rotY += (targetRotY - rotY) * 0.12;
+      rotX += (targetRotX - rotX) * 0.12;
+      group.rotation.y = rotY;
+      group.rotation.x = rotX;
+      renderer.render(scene, camera);
+    }
+
+    let running = false;
+    function loop() {
+      if (!dragging) { targetRotY += vel; vel += (0.004 - vel) * 0.02; } // ease back to idle spin
+      renderOnce();
+    }
+    function start() { if (running) return; running = true; renderer.setAnimationLoop(loop); }
+    function stop() { running = false; renderer.setAnimationLoop(null); }
+
+    // Pause when offscreen (perf/battery)
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          if (e.isIntersecting) { if (reduceMotion) renderOnce(); else start(); }
+          else stop();
+        });
+      }, { threshold: 0.05 }).observe(stage);
+    } else {
+      reduceMotion ? renderOnce() : start();
+    }
+    if (reduceMotion) renderOnce();
+  }
+
+  function showCupFallback() {
+    const fb = document.getElementById('cup-fallback');
+    const cv = document.getElementById('cup-canvas');
+    if (fb) { fb.classList.remove('hidden'); fb.classList.add('flex'); }
+    if (cv) cv.classList.add('hidden');
+  }
+
+  // Wait for the (deferred) three.js CDN script, then build the cup
+  function ensureCup(tries = 0) {
+    if (currentRoute() !== 'home') return;
+    if (window.THREE) { initCup(); return; }
+    if (tries > 60) { showCupFallback(); return; } // ~6s give-up
+    setTimeout(() => ensureCup(tries + 1), 100);
+  }
+
+  // Refresh motion bindings after route change
+  let motionRefreshT = null;
+  function queueMotionRefresh() {
+    clearTimeout(motionRefreshT);
+    motionRefreshT = setTimeout(() => {
+      bindReveals();
+      bindMagnetics();
+      bindStatCounters();
+      cascadeLetters();
+      if (currentRoute() === 'home') { initTimeline(); ensureCup(); }
+    }, 30);
+  }
+
   // -------------------- INITIAL LOAD --------------------
   async function init() {
     document._initialLoad = true;
     bindRegisterForm();
 
-    // Handle CCB return: ?paid=teamId in the query
-    const params = new URLSearchParams(location.search);
-    const paidId = params.get('paid');
-    if (paidId) {
-      // Try to use last-known team for the success page
-      let lastId = null;
-      try { lastId = localStorage.getItem('sc_lastTeamId'); } catch {}
-      await fetchTeams();
-      let t = state.teams.find(x => x.id === paidId);
-      if (!t && lastId === paidId) {
-        // fallback: synthesize minimal info
-        t = { id: paidId, teamName: 'YOUR SQUAD', church: '', status: 'LOCKED_IN' };
-      }
-      state.pendingTeam = t || null;
-      // Clean URL and route to success
-      history.replaceState(null, '', location.pathname + '#/success');
-      render();
-      document._initialLoad = false;
-      return;
-    }
+    // Motion layer
+    bindReveals();
+    cascadeLetters();
+    bindMagnetics();
+    bindParallax();
+    bindStatCounters();
+    bindCursor();
+    startCountdown();
+    ensureCup();
+    if (window.requestIdleCallback) requestIdleCallback(initTimeline); else setTimeout(initTimeline, 200);
 
     // Pre-load teams in the background so home stats update
     fetchTeams().then(() => {
-      // Re-render whichever route is active so stats update
       const route = currentRoute();
       if (route === 'squads' || route === 'home') render();
-      // populate church datalist on initial load
       const dl = $('#church-list');
       if (dl) {
         const set = Array.from(new Set(state.teams.map(t => t.church).filter(Boolean))).sort();
         dl.innerHTML = set.map(c => `<option value="${escapeHtml(c)}">`).join('');
       }
-      // home stats
       const teamsStat = $('[data-stat="teams"]');
-      if (teamsStat && state.teams.length) teamsStat.textContent = state.teams.length;
+      if (teamsStat) {
+        teamsStat.dataset.count = state.teams.length;
+        teamsStat.textContent = state.teams.length;
+      }
       const homeStatus = $('#hero-status');
       if (homeStatus) {
         const total = state.teams.length;
         homeStatus.textContent = total > 0
-          ? `${total} ${total === 1 ? 'SQUAD' : 'SQUADS'} IN · REGISTRATION OPEN`
+          ? `${total} ${total === 1 ? 'SQUAD' : 'SQUADS'} LOCKED IN`
           : 'REGISTRATION OPEN';
       }
     });
