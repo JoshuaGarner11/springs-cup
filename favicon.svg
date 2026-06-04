@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Springs Cup — championship cup mark -->
+  <rect width="32" height="32" fill="#131313"/>
+  <!-- handles -->
+  <g fill="none" stroke="#c3f400" stroke-width="2.2" stroke-linecap="round">
+    <path d="M9 7.2 C4.4 7.2 4.4 13.2 9 12.6"/>
+    <path d="M23 7.2 C27.6 7.2 27.6 13.2 23 12.6"/>
+  </g>
+  <!-- bowl -->
+  <path d="M9 6 H23 V9.6 C23 15 9 15 9 9.6 Z" fill="#c3f400"/>
+  <!-- stem -->
+  <rect x="14.7" y="14.6" width="2.6" height="3.6" fill="#c3f400"/>
+  <!-- base plate -->
+  <rect x="11.4" y="18" width="9.2" height="2.2" rx="0.5" fill="#c3f400"/>
+  <!-- foot -->
+  <rect x="9.6" y="20.4" width="12.8" height="2.9" rx="0.6" fill="#c3f400"/>
+  <!-- cobalt accent under foot -->
+  <rect x="11.4" y="23.7" width="9.2" height="1.4" rx="0.4" fill="#2e46ff"/>
+</svg>
