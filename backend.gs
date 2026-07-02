@@ -4,49 +4,57 @@
  *
  * WHAT THIS IS:
  *   A tiny web-app backend that stores tournament registrations in a
- *   Google Sheet, and flips them from PENDING to LOCKED_IN after CCB
- *   payment completes.
+ *   Google Sheet and emails the captain a confirmation. Payment is
+ *   $25 cash at the door — there is no online payment flow.
  *
- * HOW TO DEPLOY (do this once per Sheet):
+ * HOW TO DEPLOY (first time):
  *   1. Create a new Google Sheet named "Springs Cup Registrations"
  *   2. In that Sheet: Extensions → Apps Script
  *   3. Delete the default code, paste THIS entire file in
- *   4. Edit the three values under "EDIT THESE" below
+ *   4. Edit the values under "EDIT THESE" below
  *   5. Save → Run → setupSheet → authorize when prompted
  *   6. Click "Deploy" → "New deployment"
  *        Type: Web app
- *        Description: Springs Cup backend
  *        Execute as: Me (your Google account)
  *        Who has access: Anyone
- *   7. Click Deploy. Copy the "Web app URL" it gives you —
- *      it looks like: https://script.google.com/macros/s/XXXX/exec
- *   8. Paste that URL into index.html as CONFIG.BACKEND_URL
+ *   7. Copy the "Web app URL" → paste into index.html as CONFIG.BACKEND_URL
+ *
+ * HOW TO UPDATE AN EXISTING DEPLOYMENT (URL stays the same):
+ *   1. Paste the new code, Save
+ *   2. Deploy → Manage deployments → ✏️ Edit (pencil icon)
+ *   3. Version: "New version" → Deploy
+ *   4. If prompted, re-authorize (the email feature needs Mail permission)
  *
  * HOW IT WORKS:
- *   GET  ?action=list                                 →  returns all teams as JSON
- *   POST { action: "register", team: {...} }          →  appends a PENDING row
- *   POST { action: "markPaid", teamId: "..." }        →  flips that row to LOCKED_IN
- *   GET  ?action=paid&teamId=...&secret=...           →  CCB redirect target
- *     (marks paid, then redirects back to the site)
+ *   GET  ?action=list                          → all teams as JSON
+ *   GET  ?action=ping                          → { ok, version } (deployment check)
+ *   POST { action: "register", team: {...} }   → appends a LOCKED_IN row,
+ *                                                emails captain + admin
  *
  * =====================================================================
  */
 
 // =================== EDIT THESE ===================
 
-// Random string. Required for the CCB redirect to count as a real payment.
-// Pick anything (e.g. 'springs-cup-2026-Kx9q'). Save this exact string —
-// you'll paste it into the CCB redirect URL.
-const PAID_SECRET = 'CHANGE_ME_TO_SOMETHING_RANDOM';
-
-// Where to send the user after CCB payment completes.
-// This is your live site URL.
+// Your live site URL (used in the confirmation email).
 const SITE_URL = 'https://springscup.com/';
+
+// Admin address — gets a heads-up email for every new squad.
+// Leave '' to disable admin notifications.
+const ADMIN_EMAIL = 'joshua@springs.church';
 
 // Sheet tab name. Only change if you want a different tab.
 const SHEET_NAME = 'Registrations';
 
+// Event details used in the confirmation email.
+const EVENT_LINE = 'Saturday, August 22 · Springs Church · Doors 9 AM · First whistle 10 AM';
+const ENTRY_LINE = '$25 cash per squad, paid at the door when you check in';
+
 // =================== END EDIT ===================
+
+// Bump when you change this file — GET ?action=ping returns it, so you can
+// verify the deployed version matches the repo.
+const VERSION = '2.0.0';
 
 
 // Column indices (0-based) within the sheet.
@@ -73,7 +81,6 @@ const HEADERS = [
 
 function doGet(e) {
   // Tolerate being run manually from the Apps Script editor (no event object).
-  // For real HTTP requests, `e.parameter` is always defined.
   const params = (e && e.parameter) || {};
   const action = params.action || 'list';
 
@@ -81,19 +88,8 @@ function doGet(e) {
     return jsonResponse({ teams: listTeams() });
   }
 
-  if (action === 'paid') {
-    // CCB form redirect lands here after successful payment
-    const teamId = params.teamId;
-    const secret = params.secret;
-    if (!teamId) return htmlText('Missing teamId');
-    if (secret !== PAID_SECRET) return htmlText('Invalid secret');
-    markPaid(teamId);
-    // Redirect back to the site with a success flag so it can show the "locked in" page
-    return HtmlService.createHtmlOutput(
-      '<!doctype html><meta http-equiv="refresh" content="0;url=' +
-      SITE_URL + '?paid=' + encodeURIComponent(teamId) + '">' +
-      '<p>Redirecting to Springs Cup...</p>'
-    );
+  if (action === 'ping') {
+    return jsonResponse({ ok: true, version: VERSION });
   }
 
   return jsonResponse({ error: 'Unknown action' });
@@ -116,16 +112,13 @@ function doPost(e) {
     if (!team || !team.id) return jsonResponse({ error: 'Missing team' });
     try {
       const saved = registerTeam(team);
+      // Emails are best-effort: never fail a registration over email trouble.
+      try { sendConfirmationEmail(saved); } catch (err) { Logger.log('Captain email failed: ' + err); }
+      try { sendAdminEmail(saved); } catch (err) { Logger.log('Admin email failed: ' + err); }
       return jsonResponse({ team: saved });
     } catch (err) {
       return jsonResponse({ error: err.message || 'Registration failed' });
     }
-  }
-
-  if (body.action === 'markPaid') {
-    if (!body.teamId) return jsonResponse({ error: 'Missing teamId' });
-    const ok = markPaid(body.teamId);
-    return jsonResponse({ success: ok });
   }
 
   return jsonResponse({ error: 'Unknown action' });
@@ -185,49 +178,107 @@ function listTeams() {
       captainPhone: row[COL.CAPTAIN_PHONE],
       adultLeader: row[COL.ADULT_LEADER] || '',
       players: parseJSONSafe(row[COL.PLAYERS], []),
-      status: row[COL.STATUS] || 'PENDING',
+      status: row[COL.STATUS] || 'LOCKED_IN',
       createdAt: Number(row[COL.CREATED_AT]) || 0,
     }));
 }
 
 function registerTeam(team) {
-  const sheet = getOrCreateSheet();
-  // Check for duplicate team name (case-insensitive)
-  const existing = listTeams();
-  const normalized = String(team.teamName || '').trim().toUpperCase();
-  const dup = existing.some(t => String(t.teamName).trim().toUpperCase() === normalized);
-  if (dup) {
-    throw new Error('A squad with that name is already registered');
-  }
+  // Serialize writes so two squads registering at once can't both pass
+  // the duplicate check or interleave appendRow calls.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getOrCreateSheet();
+    // Check for duplicate team name (case-insensitive)
+    const existing = listTeams();
+    const normalized = String(team.teamName || '').trim().toUpperCase();
+    const dup = existing.some(t => String(t.teamName).trim().toUpperCase() === normalized);
+    if (dup) {
+      throw new Error('A squad with that name is already registered');
+    }
 
-  const row = [
-    team.id,
-    team.teamName,
-    team.church,
-    team.captainName,
-    team.captainEmail,
-    team.captainPhone || '',
-    team.adultLeader || '',
-    JSON.stringify(team.players || []),
-    team.status || 'PENDING',
-    team.createdAt || Date.now(),
-  ];
-  sheet.appendRow(row);
-  return team;
+    const row = [
+      team.id,
+      team.teamName,
+      team.church,
+      team.captainName,
+      team.captainEmail,
+      team.captainPhone || '',
+      team.adultLeader || '',
+      JSON.stringify(team.players || []),
+      'LOCKED_IN', // cash at the door — every registered squad is in
+      team.createdAt || Date.now(),
+    ];
+    sheet.appendRow(row);
+    team.status = 'LOCKED_IN';
+    return team;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
-function markPaid(teamId) {
-  const sheet = getOrCreateSheet();
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return false;
-  const ids = sheet.getRange(2, COL.ID + 1, lastRow - 1, 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (ids[i][0] === teamId) {
-      sheet.getRange(i + 2, COL.STATUS + 1).setValue('LOCKED_IN');
-      return true;
-    }
-  }
-  return false;
+
+// -------------------------- EMAIL --------------------------
+
+function sendConfirmationEmail(team) {
+  if (!team.captainEmail) return;
+  const roster = (team.players || [])
+    .map((p, i) => '  ' + (i + 1) + '. ' + p.name + (p.grade ? ' (' + p.grade + ')' : ''))
+    .join('\n');
+
+  const body =
+    'YOU\'RE IN — ' + team.teamName + ' is locked in for the Springs Cup.\n' +
+    '\n' +
+    'GAME DAY\n' +
+    '  ' + EVENT_LINE + '\n' +
+    '\n' +
+    'ENTRY\n' +
+    '  ' + ENTRY_LINE + '.\n' +
+    '  Hand it to the front table at check-in and you\'ll get wristbands.\n' +
+    '\n' +
+    'YOUR SQUAD\n' +
+    '  Squad:   ' + team.teamName + '\n' +
+    '  Church:  ' + team.church + '\n' +
+    '  Captain: ' + team.captainName + '\n' +
+    '  Leader:  ' + (team.adultLeader || '—') + '\n' +
+    'ROSTER\n' + (roster || '  (added at check-in)') + '\n' +
+    '\n' +
+    'BRING\n' +
+    '  • $25 cash\n' +
+    '  • Athletic shoes (no boots / sandals)\n' +
+    '  • Water bottle\n' +
+    '  • Your adult leader\n' +
+    '\n' +
+    'Squads + rules: ' + SITE_URL + '\n' +
+    'Questions? Reply to this email.\n' +
+    '\n' +
+    '— Springs Cup · Anthem Youth · Springs Church';
+
+  const mail = {
+    to: team.captainEmail,
+    subject: '🏆 Springs Cup — ' + team.teamName + ' is locked in (Sat Aug 22)',
+    body: body,
+  };
+  if (ADMIN_EMAIL) mail.replyTo = ADMIN_EMAIL;
+  MailApp.sendEmail(mail);
+}
+
+function sendAdminEmail(team) {
+  if (!ADMIN_EMAIL) return;
+  const players = (team.players || []).map(p => p.name + (p.grade ? ' (' + p.grade + ')' : '')).join(', ');
+  MailApp.sendEmail({
+    to: ADMIN_EMAIL,
+    subject: 'Springs Cup: new squad — ' + team.teamName + ' (' + team.church + ')',
+    body:
+      'New registration:\n\n' +
+      'Squad:    ' + team.teamName + '\n' +
+      'Church:   ' + team.church + '\n' +
+      'Captain:  ' + team.captainName + ' · ' + team.captainEmail + ' · ' + (team.captainPhone || '—') + '\n' +
+      'Leader:   ' + (team.adultLeader || '—') + '\n' +
+      'Players:  ' + (players || '—') + '\n' +
+      'When:     ' + new Date().toString() + '\n',
+  });
 }
 
 
@@ -237,10 +288,6 @@ function jsonResponse(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-function htmlText(text) {
-  return ContentService.createTextOutput(text);
 }
 
 function parseJSONSafe(val, fallback) {
@@ -270,12 +317,17 @@ function debug_deleteAllTeams() {
 }
 
 /**
- * Manually mark a team as LOCKED_IN by team ID.
- * Useful if a payment came in but the CCB redirect didn't fire.
- * Edit the teamId in the Apps Script editor before running.
+ * Send a test confirmation email to ADMIN_EMAIL so you can see what
+ * captains receive. Run from the editor: Run → debug_testEmail
  */
-function debug_manualMarkPaid() {
-  const teamId = 'PASTE_TEAM_ID_HERE';
-  const ok = markPaid(teamId);
-  Logger.log(ok ? 'Marked paid: ' + teamId : 'Team not found: ' + teamId);
+function debug_testEmail() {
+  sendConfirmationEmail({
+    teamName: 'TEST SQUAD',
+    church: 'Springs Church',
+    captainName: 'Test Captain',
+    captainEmail: ADMIN_EMAIL,
+    adultLeader: 'Test Leader',
+    players: [{ name: 'Player One', grade: '9th' }, { name: 'Player Two', grade: '10th' }],
+  });
+  Logger.log('Test email sent to ' + ADMIN_EMAIL);
 }

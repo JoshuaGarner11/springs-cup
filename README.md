@@ -82,6 +82,20 @@ and using a paper roster on game day.
 
 **Verify:** Open your site, register a test squad, then check the Sheet — the row should appear.
 Open the site in a different browser; the squad should show on the **Squads** page.
+The captain address should also receive a confirmation email (check spam the first time).
+
+### Updating the backend later (URL stays the same)
+
+When `backend.gs` changes in this repo, saved edits in the Apps Script editor do
+**not** go live until you deploy a new *version*:
+
+1. Open the Sheet → Extensions → Apps Script. Paste the new `backend.gs`. Save.
+2. **Deploy → Manage deployments → ✏️ Edit → Version: "New version" → Deploy.**
+3. Re-authorize if prompted (the confirmation email needs Mail permission).
+4. Verify: open `YOUR_WEB_APP_URL?action=ping` — it should return the new version number.
+
+Do **not** use "New deployment" for updates — that creates a *different* URL and
+the site will keep talking to the old one.
 
 ---
 
@@ -129,9 +143,11 @@ You bought the domain through Namecheap. Here's how to wire DNS to GitHub Pages.
 
 1. Captain fills out the squad roster on springscup.com.
 2. Site saves squad as `LOCKED_IN` immediately (in localStorage and, if Phase 2 is set up, in the Google Sheet).
-3. Squad appears on the **Squads** page right away.
-4. Captain sees the success page with: bring $25 cash on Sat · Aug 22 · doors 9A.
-5. On game day, captains hand $25 cash to the front table and get wristbanded in.
+3. Backend emails the captain a confirmation (game-day details + roster) and
+   sends a heads-up to `ADMIN_EMAIL` (joshua@springs.church).
+4. Squad appears on the **Squads** page right away.
+5. Captain sees the success page with: bring $25 cash on Sat · Aug 22 · doors 9A.
+6. On game day, captains hand $25 cash to the front table and get wristbanded in.
 
 No CCB redirect. No payment URL. No "pending" status.
 
@@ -167,6 +183,7 @@ All copy and config lives in `index.html`. Quick spots:
 | **Squads register but don't show in other browsers** | `CONFIG.BACKEND_URL` is empty — site falls back to localStorage. Set up Phase 2 to fix. |
 | **springscup.com loads to "404 Not Found"** | DNS hasn't propagated yet, or GitHub Pages hasn't picked up the CNAME yet. Wait, then re-save the custom domain in repo settings. |
 | **springscup.com loads but no HTTPS** | Cert issuing in progress (up to 24h after DNS resolves). After it's available, tick "Enforce HTTPS". |
+| **No confirmation email arrives** | Deployed Apps Script is an old version (see "Updating the backend later"), or Mail permission wasn't authorized — run `debug_testEmail` from the editor to check. Also check spam. |
 | **Tailwind warning in console about CDN** | Expected — we use the Tailwind CDN to keep this a single-file site. Fine for this scale. |
 | **Countdown shows wrong time** | `CONFIG.EVENT_AT` is set to Mountain time (`-06:00` MDT). Adjust if needed. |
 

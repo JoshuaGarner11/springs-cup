@@ -910,8 +910,8 @@
               <span class="material-symbols-outlined text-6xl text-on-secondary-fixed">check</span>
             </div>
             <h1 class="font-display text-display-lg uppercase text-secondary leading-[.9] mb-2">YOU'RE<br/><span class="bold-strike">IN.</span></h1>
-            <p class="font-body text-body-lg text-on-surface-variant max-w-md mx-auto mt-4 mb-6">
-              Squad locked in. Confirmation email is on its way.
+            <p id="success-email-note" class="font-body text-body-lg text-on-surface-variant max-w-md mx-auto mt-4 mb-6">
+              Squad locked in.
             </p>
             <div id="success-team" class="font-mono text-label-mono uppercase bg-surface-dim border-2 border-outline-variant inline-block px-4 py-2 mb-8"></div>
 
@@ -1257,12 +1257,22 @@
       state.teams = teams;
       return team;
     }
-    const res = await fetch(CONFIG.BACKEND_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Apps Script CORS-friendly
-      body: JSON.stringify({ action: 'register', team }),
-    });
-    const data = await res.json();
+    let res;
+    try {
+      res = await fetch(CONFIG.BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Apps Script CORS-friendly
+        body: JSON.stringify({ action: 'register', team }),
+      });
+    } catch (err) {
+      throw new Error('Network issue — check your connection and try again');
+    }
+    let data;
+    try {
+      data = await res.json();
+    } catch (err) {
+      throw new Error('Server hiccup — try again, or email ' + CONFIG.CONTACT_EMAIL);
+    }
     if (data.error) throw new Error(data.error);
     return data.team;
   }
@@ -1428,6 +1438,12 @@
     $('#success-team').textContent = team
       ? team.teamName + ' · ' + team.church
       : 'YOUR SQUAD IS LOCKED IN';
+    const note = $('#success-email-note');
+    if (note) {
+      note.innerHTML = team && team.captainEmail
+        ? 'Squad locked in. Confirmation sent to <strong class="text-secondary">' + escapeHtml(team.captainEmail) + '</strong> — check spam if it hides.'
+        : 'Squad locked in. See you on game day.';
+    }
   }
 
   // -------------------- SQUADS / LEADERBOARD --------------------
